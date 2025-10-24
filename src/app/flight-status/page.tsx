@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 import { doc } from "firebase/firestore";
 import { sendDisruptionEmail } from "@/ai/flows/send-disruption-email";
 
-const API_KEY = "72271e78c3a3a7db93fb22b6f4a62734";
+const API_KEY = "4e650ef93dabffc52b6ce1c1dbd0d80f";
 const API_BASE_URL = "https://api.aviationstack.com/v1";
 
 interface FlightData {
