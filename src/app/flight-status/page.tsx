@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useCallback } from "react";
 import { FlightSearch } from "@/components/flight/FlightSearch";
 import { FlightInfo } from "@/components/flight/FlightInfo";
 import { AlertModal, AlertFormData } from "@/components/flight/AlertModal";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Shield, AlertCircle, Plane } from "lucide-react";
+import { Plane, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useUser, useDoc, useMemoFirebase, useFirestore } from "@/firebase";
 import { useRouter } from "next/navigation";
@@ -96,15 +96,17 @@ const FlightStatusPage = () => {
   }, [toast]);
 
 
-  const handleSearch = async (flightNumber: string) => {
+  const handleSearch = async (flightNumber: string, flightDate: Date) => {
     setIsLoading(true);
     setError(null);
     setFlightData(null);
+    
+    const dateString = flightDate.toISOString().split('T')[0]; // YYYY-MM-DD
 
     try {
-      // Try searching with the flight number as-is
+      const flightIata = flightNumber.toUpperCase();
       let response = await fetch(
-        `${API_BASE_URL}/flights?access_key=${API_KEY}&flight_iata=${flightNumber}`
+        `${API_BASE_URL}/flights?access_key=${API_KEY}&flight_iata=${flightIata}&flight_date=${dateString}`
       );
       let data = await response.json();
 
@@ -112,28 +114,23 @@ const FlightStatusPage = () => {
         throw new Error(data.error?.message || "API request failed");
       }
 
-      // If no results, try alternative search methods
       if (!data.data || data.data.length === 0) {
-        // Extract airline code and flight number (e.g., SV1164 -> SV and 1164)
-        const match = flightNumber.match(/^([A-Z0-9]{2,3})(\d+)$/);
-        
+        const match = flightNumber.match(/^([A-Z0-9]{2,3})(\d+)$/i);
         if (match) {
           const [, airlineCode, flightNum] = match;
-          
-          // Try searching by airline code
           response = await fetch(
-            `${API_BASE_URL}/flights?access_key=${API_KEY}&airline_iata=${airlineCode}&flight_number=${flightNum}`
+            `${API_BASE_URL}/flights?access_key=${API_KEY}&airline_iata=${airlineCode.toUpperCase()}&flight_number=${flightNum}&flight_date=${dateString}`
           );
           data = await response.json();
         }
-        
-        if (!data.data || data.data.length === 0) {
-          throw new Error(
-            `Flight ${flightNumber} not found. This could mean:\n• The flight is not currently active\n• The flight number is incorrect\n• The flight is not in today's schedule\n\nTry searching for flights departing today or tomorrow.`
-          );
-        }
       }
 
+      if (!data.data || data.data.length === 0) {
+        throw new Error(
+          `Flight ${flightNumber} not found for ${dateString}. This could mean:\n• The flight is not scheduled for this date.\n• The flight number is incorrect.\n• The flight happened on a different day.`
+        );
+      }
+      
       const foundFlight = data.data[0];
       setFlightData(foundFlight);
       toast({
@@ -143,8 +140,6 @@ const FlightStatusPage = () => {
 
       // Automatically send email if delayed or cancelled
       if ((foundFlight.flight_status === 'delayed' || foundFlight.flight_status === 'cancelled') && userProfile) {
-        // We need a booking reference. For now, let's open the modal to ask for it.
-        // In a real app, this might be stored with the user's flight details.
         setShowAlertModal(true);
       }
 
