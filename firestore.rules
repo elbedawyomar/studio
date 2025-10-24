@@ -1,0 +1,81 @@
+/**
+ * @file Firebase Security Rules for Hajiz Application
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model. Each user has exclusive access to their profile data and associated flight details.
+ *
+ * Data Structure:
+ * - User profiles are stored under `/users/{userId}`, where `{userId}` is the Firebase Authentication UID.
+ * - Flight details are stored under `/users/{userId}/flightDetails/{flightDetailsId}`, ensuring that flight details are scoped to the owning user.
+ *
+ * Key Security Decisions:
+ * - Users can only read and write their own profile data.
+ * - Users can only read and write their own flight details.
+ * - Listing of all users is disallowed.
+ * - Schema validation is relaxed in this prototyping phase to allow for rapid iteration, focusing on authorization.
+ *
+ * Denormalization for Authorization:
+ * The `flightDetails` documents contain a `userId` field that must match the UID of the owning user. This denormalization avoids costly `get()` calls to the `/users/{userId}` document to verify ownership.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Controls access to user profile documents.
+     * @path /users/{userId}
+     * @allow (create) User with UID 'user_abc' can create their profile if request.auth.uid == 'user_abc'.
+     * @allow (get) User with UID 'user_abc' can read their profile if request.auth.uid == 'user_abc'.
+     * @allow (update) User with UID 'user_abc' can update their profile if request.auth.uid == 'user_abc'.
+     * @allow (delete) User with UID 'user_abc' can delete their profile if request.auth.uid == 'user_abc' and the document exists.
+     * @deny (create) User with UID 'user_xyz' cannot create a profile with document ID 'user_abc'.
+     * @deny (get) User with UID 'user_xyz' cannot read the profile of user 'user_abc'.
+     * @principle Enforces document ownership for all operations on user profiles.
+     */
+    match /users/{userId} {
+      // Validate that the path 'userId' matches the authenticated user's UID.
+      function isOwner(userId) {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      // Validate that the path 'userId' matches the authenticated user's UID and that the document exists
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+      allow get: if isOwner(userId);
+      allow list: if false; // Listing all users is not permitted.
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Controls access to flight details subcollection for a specific user.
+     * @path /users/{userId}/flightDetails/{flightDetailsId}
+     * @allow (create) User 'user_abc' can create flight details under their profile if request.auth.uid == 'user_abc' and request.resource.data.userId == 'user_abc'.
+     * @allow (get) User 'user_abc' can read flight details under their profile if request.auth.uid == 'user_abc'.
+     * @allow (list) User 'user_abc' can list flight details under their profile if request.auth.uid == 'user_abc'.
+     * @allow (update) User 'user_abc' can update flight details under their profile if request.auth.uid == 'user_abc' and the document exists.
+     * @allow (delete) User 'user_abc' can delete flight details under their profile if request.auth.uid == 'user_abc' and the document exists.
+     * @deny (create) User 'user_xyz' cannot create flight details under 'user_abc's profile.
+     * @deny (get) User 'user_xyz' cannot read flight details under 'user_abc's profile.
+     * @principle Enforces user-ownership for managing flight details.
+     */
+    match /users/{userId}/flightDetails/{flightDetailsId} {
+      // Validate that the path 'userId' matches the authenticated user's UID.
+      function isOwner(userId) {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      // Validate that the path 'userId' matches the authenticated user's UID and that the document exists
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}

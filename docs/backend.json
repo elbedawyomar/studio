@@ -1,0 +1,140 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the Hajiz application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The user's full name."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address.",
+          "format": "email"
+        },
+        "hotelName": {
+          "type": "string",
+          "description": "The name of the hotel the user is associated with."
+        },
+        "hotelEmail": {
+          "type": "string",
+          "description": "The email address of the hotel.",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email",
+        "hotelName",
+        "hotelEmail"
+      ]
+    },
+    "FlightDetails": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "FlightDetails",
+      "type": "object",
+      "description": "Stores details related to a specific flight, connected to a user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the flight details entry."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N FlightDetails)"
+        },
+        "flightCode": {
+          "type": "string",
+          "description": "The flight code of the flight."
+        },
+        "airline": {
+          "type": "string",
+          "description": "The airline operating the flight."
+        },
+        "departureAirport": {
+          "type": "string",
+          "description": "The departure airport for the flight."
+        },
+        "arrivalAirport": {
+          "type": "string",
+          "description": "The arrival airport for the flight."
+        },
+        "departureTime": {
+          "type": "string",
+          "description": "The scheduled departure time of the flight.",
+          "format": "date-time"
+        },
+        "arrivalTime": {
+          "type": "string",
+          "description": "The scheduled arrival time of the flight.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "flightCode",
+        "airline",
+        "departureAirport",
+        "arrivalAirport",
+        "departureTime",
+        "arrivalTime"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profile information. The document ID is the user's UID. Includes denormalized 'userId' field for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/flightDetails/{flightDetailsId}",
+        "definition": {
+          "entityName": "FlightDetails",
+          "schema": {
+            "$ref": "#/backend/entities/FlightDetails"
+          },
+          "description": "Stores flight details for a specific user. Located as a subcollection of the user document, enforcing path-based ownership. Includes denormalized 'userId' field for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user who owns these flight details."
+            },
+            {
+              "name": "flightDetailsId",
+              "description": "The unique identifier for the flight details entry."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to manage user information and flight details securely and efficiently. It leverages path-based ownership for private user data and ensures authorization independence by avoiding hierarchical `get()` calls in security rules. The structure is segregated to maintain a homogeneous security posture within each collection.\n\nUsers: User data is stored in `/users/{userId}` using the user's unique ID as the document ID, providing clear ownership. \n\nFlight Details: Flight details are stored in a subcollection `/users/{userId}/flightDetails/{flightDetailsId}`. This path-based structure simplifies security rules, ensuring that only the user can access their own flight details.\n\nThis design prioritizes authorization independence (CRITICAL) by ensuring that no `get()` calls are needed for authorization.  Security rules can directly check `request.auth.uid` against the `userId` in the flightDetails documents. This structure supports QAPs (Rules are not Filters) because listing flightDetails is scoped to each user's private collection, avoiding the need to filter based on authorization within the rules themselves."
+  }
+}
