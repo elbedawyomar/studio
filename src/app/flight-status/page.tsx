@@ -109,7 +109,17 @@ const FlightStatusPage = () => {
       let data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error?.message || "API request failed");
+        // Handle non-200 responses, including subscription errors
+        if (data.error && data.error.code === 'missing_access_key' || data.error.code === 'invalid_access_key') {
+             throw new Error("Invalid API Key. Please check your key in the settings.");
+        }
+        if (data.error && data.error.code === 'https_access_restricted') {
+             throw new Error("HTTPS access is not available on your plan. Please upgrade your subscription.");
+        }
+        if (data.error && data.error.code?.includes('_not_supported')) {
+            throw new Error("Your current subscription plan does not support this API function.");
+        }
+        throw new Error(data.error?.message || "An unknown API error occurred.");
       }
 
       if (!data.data || data.data.length === 0) {
@@ -125,7 +135,7 @@ const FlightStatusPage = () => {
 
       if (!data.data || data.data.length === 0) {
         throw new Error(
-          `Flight ${flightNumber} not found. This could mean:\n• The flight is not currently active\n• The flight number is incorrect\n• The flight is not in today's schedule\n\nYour API key may not support historical flight data.`
+          `Flight ${flightNumber} not found. This could mean:\n• The flight is not active today.\n• The flight number is incorrect.\n• Your plan does not support historical data.`
         );
       }
       
