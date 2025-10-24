@@ -96,17 +96,15 @@ const FlightStatusPage = () => {
   }, [toast]);
 
 
-  const handleSearch = async (flightNumber: string, flightDate: Date) => {
+  const handleSearch = async (flightNumber: string) => {
     setIsLoading(true);
     setError(null);
     setFlightData(null);
     
-    const dateString = flightDate.toISOString().split('T')[0]; // YYYY-MM-DD
-
     try {
       const flightIata = flightNumber.toUpperCase();
       let response = await fetch(
-        `${API_BASE_URL}/flights?access_key=${API_KEY}&flight_iata=${flightIata}&flight_date=${dateString}`
+        `${API_BASE_URL}/flights?access_key=${API_KEY}&flight_iata=${flightIata}`
       );
       let data = await response.json();
 
@@ -119,7 +117,7 @@ const FlightStatusPage = () => {
         if (match) {
           const [, airlineCode, flightNum] = match;
           response = await fetch(
-            `${API_BASE_URL}/flights?access_key=${API_KEY}&airline_iata=${airlineCode.toUpperCase()}&flight_number=${flightNum}&flight_date=${dateString}`
+            `${API_BASE_URL}/flights?access_key=${API_KEY}&airline_iata=${airlineCode.toUpperCase()}&flight_number=${flightNum}`
           );
           data = await response.json();
         }
@@ -127,7 +125,7 @@ const FlightStatusPage = () => {
 
       if (!data.data || data.data.length === 0) {
         throw new Error(
-          `Flight ${flightNumber} not found for ${dateString}. This could mean:\n• The flight is not scheduled for this date.\n• The flight number is incorrect.\n• The flight happened on a different day.`
+          `Flight ${flightNumber} not found. This could mean:\n• The flight is not currently active\n• The flight number is incorrect\n• The flight is not in today's schedule\n\nYour API key may not support historical flight data.`
         );
       }
       
