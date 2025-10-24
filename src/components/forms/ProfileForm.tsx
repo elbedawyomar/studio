@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { doc } from "firebase/firestore";
-import { useAuth as useFirebaseAuth, updateDocumentNonBlocking } from "@/firebase";
+import { useUser, useAuth, updateDocumentNonBlocking, useFirestore } from "@/firebase";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -19,15 +19,22 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { ProfileSchema } from "@/lib/schemas";
 import { Loader2, Save } from "lucide-react";
-import { useAuth, UserProfile } from "@/hooks/use-auth";
+
+
+export interface UserProfile {
+    name: string;
+    email: string;
+    hotelName: string;
+    hotelEmail: string;
+}
 
 interface ProfileFormProps {
   userProfile: UserProfile;
 }
 
 export function ProfileForm({ userProfile }: ProfileFormProps) {
-  const { user } = useAuth();
-  const { firestore } = useFirebaseAuth();
+  const { user } = useUser();
+  const firestore = useFirestore();
   const { toast } = useToast();
 
   const form = useForm<z.infer<typeof ProfileSchema>>({

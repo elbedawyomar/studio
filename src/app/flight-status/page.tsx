@@ -7,6 +7,8 @@ import { AlertModal, AlertFormData } from "@/components/flight/AlertModal";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Shield, AlertCircle, Plane } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useUser } from "@/firebase";
+import { useRouter } from "next/navigation";
 
 // This is a public demo key. For production, use a key from your own account.
 const API_KEY = "27fa37dcc0a239050bc0e38e29d5b114";
@@ -40,6 +42,14 @@ const FlightStatusPage = () => {
   const [error, setError] = useState<string | null>(null);
   const [showAlertModal, setShowAlertModal] = useState(false);
   const { toast } = useToast();
+  const { user, isUserLoading } = useUser();
+  const router = useRouter();
+
+
+  if (!isUserLoading && !user) {
+    router.push('/login');
+    return null; 
+  }
 
   const handleSearch = async (flightNumber: string) => {
     setIsLoading(true);

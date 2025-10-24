@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -13,8 +13,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
-import { useAuth } from "@/hooks/use-auth";
-import { useEffect } from "react";
+import { useUser, useDoc, useMemoFirebase } from "@/firebase";
+import { doc, DocumentData } from "firebase/firestore";
+import { useFirestore } from "@/firebase";
 
 interface AlertModalProps {
   open: boolean;
@@ -33,7 +34,15 @@ export interface AlertFormData {
 
 export const AlertModal = ({ open, onOpenChange, onSubmit }: AlertModalProps) => {
   const [isLoading, setIsLoading] = useState(false);
-  const { user, userProfile } = useAuth();
+  const { user } = useUser();
+  const firestore = useFirestore();
+
+  const userProfileRef = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return doc(firestore, "users", user.uid);
+  }, [user, firestore])
+
+  const { data: userProfile } = useDoc(userProfileRef);
 
   const [formData, setFormData] = useState<AlertFormData>({
     userName: "",
@@ -48,10 +57,10 @@ export const AlertModal = ({ open, onOpenChange, onSubmit }: AlertModalProps) =>
     if (userProfile) {
       setFormData(prev => ({
         ...prev,
-        userName: userProfile.name,
-        userEmail: userProfile.email,
-        hotelName: userProfile.hotelName,
-        hotelEmail: userProfile.hotelEmail,
+        userName: (userProfile as any).name || "",
+        userEmail: (userProfile as any).email || "",
+        hotelName: (userProfile as any).hotelName || "",
+        hotelEmail: (userProfile as any).hotelEmail || "",
       }));
     }
   }, [userProfile]);

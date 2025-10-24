@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/hooks/use-auth';
+import { useUser, useDoc, useAuth, useMemoFirebase, useFirestore } from '@/firebase';
 import { ProfileForm } from '@/components/forms/ProfileForm';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
@@ -10,21 +10,33 @@ import { useToast } from '@/hooks/use-toast';
 import { LogOut, UserCircle } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Logo } from '@/components/icons/Logo';
+import { doc } from 'firebase/firestore';
 
 export default function ProfilePage() {
-  const { user, userProfile, loading, logout } = useAuth();
+  const { user, isUserLoading } = useUser();
+  const auth = useAuth();
+  const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
 
+  const userProfileRef = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return doc(firestore, "users", user.uid);
+  }, [user, firestore])
+
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc(userProfileRef);
+
+  const loading = isUserLoading || isProfileLoading;
+
   useEffect(() => {
-    if (!loading && !user) {
+    if (!isUserLoading && !user) {
       router.push('/login');
     }
-  }, [user, loading, router]);
+  }, [user, isUserLoading, router]);
 
   const handleLogout = async () => {
     try {
-      await logout();
+      await auth.signOut();
       router.push('/login');
       toast({ title: 'Logged out successfully.' });
     } catch (error) {
@@ -74,7 +86,7 @@ export default function ProfilePage() {
           <CardDescription>View and manage your account and hotel details.</CardDescription>
         </CardHeader>
         <CardContent>
-          <ProfileForm userProfile={userProfile} />
+          <ProfileForm userProfile={userProfile as any} />
         </CardContent>
         <CardFooter className="border-t px-6 py-4">
             <Button variant="ghost" onClick={handleLogout}>
