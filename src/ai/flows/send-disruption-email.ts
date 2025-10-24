@@ -3,51 +3,17 @@
  * @fileOverview A flow for notifying a hotel about a flight disruption.
  *
  * - sendDisruptionEmail - A function that generates and sends an email to a hotel.
- * - SendDisruptionEmailInput - The input type for the sendDisruptionEmail function.
- * - SendDisruptionEmailOutput - The return type for the sendDisruptionEmail function.
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
 import { Resend } from 'resend';
-
-const FlightDataSchema = z.object({
-  flight_status: z.string(),
-  airline: z.object({ name: z.string(), iata: z.string() }).optional(),
-  flight: z.object({ iata: z.string() }).optional(),
-  departure: z.object({
-    airport: z.string(),
-    iata: z.string(),
-    scheduled: z.string(),
-    estimated: z.string().optional(),
-    delay: z.number().optional(),
-  }).optional(),
-  arrival: z.object({ airport: z.string(), iata: z.string() }).optional(),
-});
-
-export const SendDisruptionEmailInputSchema = z.object({
-  flightData: FlightDataSchema,
-  userName: z.string(),
-  userEmail: z.string(),
-  hotelName: z.string(),
-  hotelEmail: z.string(),
-  bookingRef: z.string(),
-});
-
-export type SendDisruptionEmailInput = z.infer<typeof SendDisruptionEmailInputSchema>;
-
-const EmailContentSchema = z.object({
-    subject: z.string().describe("The subject line of the email."),
-    body: z.string().describe("The full HTML body of the email."),
-});
-
-
-export const SendDisruptionEmailOutputSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-});
-
-export type SendDisruptionEmailOutput = z.infer<typeof SendDisruptionEmailOutputSchema>;
+import { 
+    SendDisruptionEmailInputSchema, 
+    SendDisruptionEmailOutputSchema,
+    EmailContentSchema,
+    type SendDisruptionEmailInput,
+    type SendDisruptionEmailOutput
+} from './send-disruption-email-schemas';
 
 
 export async function sendDisruptionEmail(input: SendDisruptionEmailInput): Promise<SendDisruptionEmailOutput> {
