@@ -2,13 +2,14 @@
 /**
  * @fileOverview A flow for notifying a hotel about a flight disruption.
  *
- * - sendDisruptionEmail - A function that generates and "sends" an email to a hotel.
+ * - sendDisruptionEmail - A function that generates and sends an email to a hotel.
  * - SendDisruptionEmailInput - The input type for the sendDisruptionEmail function.
  * - SendDisruptionEmailOutput - The return type for the sendDisruptionEmail function.
  */
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
+import { Resend } from 'resend';
 
 const FlightDataSchema = z.object({
   flight_status: z.string(),
@@ -27,12 +28,19 @@ const FlightDataSchema = z.object({
 export const SendDisruptionEmailInputSchema = z.object({
   flightData: FlightDataSchema,
   userName: z.string(),
+  userEmail: z.string(),
   hotelName: z.string(),
   hotelEmail: z.string(),
   bookingRef: z.string(),
 });
 
 export type SendDisruptionEmailInput = z.infer<typeof SendDisruptionEmailInputSchema>;
+
+const EmailContentSchema = z.object({
+    subject: z.string().describe("The subject line of the email."),
+    body: z.string().describe("The full HTML body of the email."),
+});
+
 
 export const SendDisruptionEmailOutputSchema = z.object({
   success: z.boolean(),
@@ -48,17 +56,16 @@ export async function sendDisruptionEmail(input: SendDisruptionEmailInput): Prom
 }
 
 
-const prompt = ai.definePrompt({
+const emailPrompt = ai.definePrompt({
     name: 'sendDisruptionEmailPrompt',
     input: { schema: SendDisruptionEmailInputSchema },
-    output: { schema: SendDisruptionEmailOutputSchema },
+    output: { schema: EmailContentSchema },
     prompt: `
       You are an automated assistant for the "Hajiz" hotel booking service.
       Your task is to generate a professional email to a hotel notifying them of a flight disruption.
 
       The user's name is: {{{userName}}}
       The hotel's name is: {{{hotelName}}}
-      The hotel's email is: {{{hotelEmail}}}
       The booking reference is: {{{bookingRef}}}
 
       The flight details are as follows:
@@ -73,17 +80,8 @@ const prompt = ai.definePrompt({
       - If the status is 'cancelled', state that the flight is cancelled.
       
       The subject line should be: "Flight Disruption Notice for Booking {{{bookingRef}}}"
-      The body of the email should clearly state the user's name, booking reference, and the flight details.
+      The body of the email should be HTML. It should clearly state the user's name, booking reference, and the flight details.
       Crucially, ask the hotel to NOT cancel the reservation due to a potential no-show, as the user is affected by this travel disruption.
-
-      After generating the email content, you will simulate sending it.
-      For the purpose of this simulation, you must always return the following JSON object, indicating that the operation was a success.
-      Do not add any other text or explanation.
-
-      {
-        "success": true,
-        "message": "Email successfully sent to {{{hotelEmail}}}"
-      }
     `,
 });
 
@@ -95,14 +93,43 @@ const sendDisruptionEmailFlow = ai.defineFlow(
         outputSchema: SendDisruptionEmailOutputSchema,
     },
     async (input) => {
-        // In a real application, you would add logic here to use an email service
-        // like SendGrid, AWS SES, or Mailgun to send the generated email.
-        // For this demo, we will just rely on the prompt to return a success message.
-        console.log(`Simulating email send to ${input.hotelEmail}...`);
+        if (!process.env.RESEND_API_KEY) {
+            console.error("Resend API key is not configured.");
+            return {
+                success: false,
+                message: "Email service is not configured. Administrator needs to provide a Resend API key."
+            };
+        }
 
-        const { output } = await prompt(input);
-        
-        console.log("Flow completed. Simulated email sent.");
-        return output || { success: false, message: 'Failed to generate email content.'};
+        console.log("Generating email content...");
+        const { output: emailContent } = await emailPrompt(input);
+
+        if (!emailContent) {
+            return { success: false, message: 'Failed to generate email content.'};
+        }
+
+        const resend = new Resend(process.env.RESEND_API_KEY);
+
+        try {
+            console.log(`Sending email to ${input.hotelEmail}...`);
+            await resend.emails.send({
+                from: 'Hajiz No-Show Protection <onboarding@resend.dev>', // Must be a verified domain in Resend
+                to: input.hotelEmail,
+                cc: input.userEmail, // Also send a copy to the user
+                subject: emailContent.subject,
+                html: emailContent.body,
+            });
+
+            const message = `Email successfully sent to ${input.hotelEmail}`;
+            console.log(message);
+            return { success: true, message: message };
+
+        } catch (error) {
+            console.error("Failed to send email via Resend:", error);
+            return {
+                success: false,
+                message: "An error occurred while trying to send the email."
+            };
+        }
     }
 );
