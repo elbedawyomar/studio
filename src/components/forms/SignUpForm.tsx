@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { SignUpSchema } from "@/lib/schemas";
 import { Loader2 } from "lucide-react";
+import { setDocumentNonBlocking } from "@/firebase";
 
 export function SignUpForm() {
   const router = useRouter();
@@ -47,18 +48,18 @@ export function SignUpForm() {
       );
       const user = userCredential.user;
 
-      await setDoc(doc(db, "users", user.uid), {
+      setDocumentNonBlocking(doc(db, "users", user.uid), {
         name: values.name,
         email: values.email,
         hotelName: values.hotelName,
         hotelEmail: values.hotelEmail,
-      });
+      }, { merge: false });
 
       toast({
         title: "Account Created",
         description: "You have been successfully signed up.",
       });
-      router.push("/profile");
+      router.push("/flight-status");
     } catch (error: any) {
       let errorMessage = "An unexpected error occurred. Please try again.";
       if (error.code === 'auth/email-already-in-use') {

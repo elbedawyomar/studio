@@ -3,9 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { doc, updateDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase/firestore";
-import { useAuth, UserProfile } from "@/hooks/use-auth";
+import { doc } from "firebase/firestore";
+import { useAuth as useFirebaseAuth, updateDocumentNonBlocking } from "@/firebase";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -20,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { ProfileSchema } from "@/lib/schemas";
 import { Loader2, Save } from "lucide-react";
+import { useAuth, UserProfile } from "@/hooks/use-auth";
 
 interface ProfileFormProps {
   userProfile: UserProfile;
@@ -27,6 +27,7 @@ interface ProfileFormProps {
 
 export function ProfileForm({ userProfile }: ProfileFormProps) {
   const { user } = useAuth();
+  const { firestore } = useFirebaseAuth();
   const { toast } = useToast();
 
   const form = useForm<z.infer<typeof ProfileSchema>>({
@@ -47,10 +48,19 @@ export function ProfileForm({ userProfile }: ProfileFormProps) {
       });
       return;
     }
+    
+    if (!firestore) {
+        toast({
+            title: "Database Error",
+            description: "Could not connect to the database.",
+            variant: "destructive",
+        });
+        return;
+    }
 
     try {
-      const userDocRef = doc(db, "users", user.uid);
-      await updateDoc(userDocRef, {
+      const userDocRef = doc(firestore, "users", user.uid);
+      updateDocumentNonBlocking(userDocRef, {
         name: values.name,
         hotelName: values.hotelName,
         hotelEmail: values.hotelEmail,

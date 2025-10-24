@@ -1,10 +1,12 @@
+// This file is deprecated and will be removed in a future update.
+// Please use the new Firebase provider and hooks from /src/firebase.
+
 "use client";
 
 import React, { createContext, useState, useEffect, ReactNode } from 'react';
-import { onAuthStateChanged, User } from 'firebase/auth';
-import { auth } from '@/lib/firebase/auth';
-import { doc, getDoc, onSnapshot } from 'firebase/firestore';
-import { db } from '@/lib/firebase/firestore';
+import { User } from 'firebase/auth';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { useFirebase } from '@/firebase';
 
 export interface UserProfile {
     name: string;
@@ -23,44 +25,40 @@ interface AuthContextType {
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const { auth, firestore, user: firebaseUser, isUserLoading } = useFirebase();
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [isProfileLoading, setProfileLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
-      setUser(user);
-      if (!user) {
-        setUserProfile(null);
-        setLoading(false);
-      }
-    });
-
-    return () => unsubscribeAuth();
-  }, []);
-
-  useEffect(() => {
-    if (user) {
-      const userDocRef = doc(db, 'users', user.uid);
+    if (firebaseUser && firestore) {
+      setProfileLoading(true);
+      const userDocRef = doc(firestore, 'users', firebaseUser.uid);
       const unsubscribeSnapshot = onSnapshot(userDocRef, (doc) => {
         if (doc.exists()) {
           setUserProfile(doc.data() as UserProfile);
         } else {
           setUserProfile(null);
         }
-        setLoading(false);
+        setProfileLoading(false);
       }, () => {
-        setLoading(false);
+        setProfileLoading(false);
       });
       return () => unsubscribeSnapshot();
+    } else {
+        setUserProfile(null);
+        setProfileLoading(false);
     }
-  }, [user]);
+  }, [firebaseUser, firestore]);
   
   const logout = async () => {
+    if (auth) {
       await auth.signOut();
+    }
   }
+  
+  const loading = isUserLoading || isProfileLoading;
 
-  const value = { user, userProfile, loading, logout };
+  const value = { user: firebaseUser, userProfile, loading, logout };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
