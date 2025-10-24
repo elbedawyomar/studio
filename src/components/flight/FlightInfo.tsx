@@ -40,6 +40,9 @@ const getStatusInfo = (flightStatus: string, delay?: number) => {
         case 'delayed':
             return { text: `DELAYED ${delay ? `(${delay} min)` : ''}`.trim(), variant: 'destructive' as const, showAlert: true };
         case 'scheduled':
+             if (delay && delay > 0) {
+                return { text: `DELAYED (${delay} min)`, variant: 'destructive' as const, showAlert: true };
+             }
              return { text: 'ON TIME', variant: 'secondary' as const, showAlert: false };
         case 'active':
              return { text: 'ACTIVE', variant: 'secondary' as const, showAlert: false };
