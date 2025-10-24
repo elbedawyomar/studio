@@ -71,6 +71,7 @@ const FlightStatusPage = () => {
       const result = await sendDisruptionEmail({
         flightData: flight,
         userName: profile.name,
+        userEmail: profile.email,
         hotelName: profile.hotelName,
         hotelEmail: profile.hotelEmail,
         bookingRef: bookingRef, // A booking ref is required for the email.
@@ -101,6 +102,7 @@ const FlightStatusPage = () => {
     setFlightData(null);
 
     try {
+      // Try searching with the flight number as-is
       let response = await fetch(
         `${API_BASE_URL}/flights?access_key=${API_KEY}&flight_iata=${flightNumber}`
       );
@@ -110,10 +112,15 @@ const FlightStatusPage = () => {
         throw new Error(data.error?.message || "API request failed");
       }
 
+      // If no results, try alternative search methods
       if (!data.data || data.data.length === 0) {
-        const match = flightNumber.match(/^([A-Z]{2})(\d+)$/);
+        // Extract airline code and flight number (e.g., SV1164 -> SV and 1164)
+        const match = flightNumber.match(/^([A-Z0-9]{2,3})(\d+)$/);
+        
         if (match) {
           const [, airlineCode, flightNum] = match;
+          
+          // Try searching by airline code
           response = await fetch(
             `${API_BASE_URL}/flights?access_key=${API_KEY}&airline_iata=${airlineCode}&flight_number=${flightNum}`
           );
@@ -122,7 +129,7 @@ const FlightStatusPage = () => {
         
         if (!data.data || data.data.length === 0) {
           throw new Error(
-            `Flight ${flightNumber} not found. Please check the flight number and try again.`
+            `Flight ${flightNumber} not found. This could mean:\n• The flight is not currently active\n• The flight number is incorrect\n• The flight is not in today's schedule\n\nTry searching for flights departing today or tomorrow.`
           );
         }
       }
@@ -179,7 +186,7 @@ const FlightStatusPage = () => {
           {error && (
             <Alert variant="destructive" className="animate-in fade-in-50 slide-in-from-top-2">
               <AlertCircle className="h-4 w-4" />
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription className="whitespace-pre-line">{error}</AlertDescription>
             </Alert>
           )}
 
